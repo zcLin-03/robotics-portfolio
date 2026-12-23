@@ -1,76 +1,37 @@
-# Robotics and computer vision
+# Robotics and mechanical design portfolio
 
-[Motion planning](#motion-planning) · [Robot manipulation](#robot-manipulation) · [Plant detection](#plant-detection) · [Run the checks](#run-the-checks)
+Six engineering projects covering robot perception, motion control and mechanical design. Each project has its own repository with a focused example, recorded results or design files.
 
-How much clearance does a robot keep when it follows a planned route? How close does a block land to its target? Which part of a detector matters most under uneven light? These three studies include the measurements behind the answers.
+| Project | Engineering work | Evidence |
+| --- | --- | --- |
+| [Tobacco harvesting robot](https://github.com/2339608419/tobacco-harvesting-vision) | Converted YOLO stem detections and RGB-D depth into camera coordinates and alignment signals. | [Offline ROS logic](https://github.com/2339608419/tobacco-harvesting-vision/blob/main/localize.py) |
+| [Solar car](https://github.com/2339608419/solar-car-cam-steering) | Designed cam steering with a 40:1 reduction. Our team measured 3.89 J/m and won the Beijing Special Prize. | [Cam and drivetrain](https://github.com/2339608419/solar-car-cam-steering#how-the-steering-works) |
+| [Plant detection](https://github.com/2339608419/plant-object-detection) | Compared preprocessing and attention modules for maize and rice. The full detector reached 86.6% mAP50 on both datasets. | [Ablation data](https://github.com/2339608419/plant-object-detection/blob/main/detection.csv) |
+| [Diffusion path planning](https://github.com/2339608419/maze2d-diffusion-planning) | Tested 50 Maze2D requests. Two of 48 accepted plans lost clearance in execution, and two requests were rejected. | [Trajectory analysis](https://github.com/2339608419/maze2d-diffusion-planning/blob/main/analyze.py) |
+| [UR5 pick and place](https://github.com/2339608419/ur5-gazebo-pick-place) | Evaluated gripper contact and release in Gazebo. Both blocks landed within 3.4 mm of their targets in one run. | [Simulation replay](https://github.com/2339608419/ur5-gazebo-pick-place/blob/main/pick-place.gif) |
+| [Dolphin arm](https://github.com/2339608419/dolphin-arm-belt-fixture) | Extended a tutorial build with an adjustable timing belt fixture. Checked the 51–56 mm travel against the belt geometry. | [3D fixture](https://github.com/2339608419/dolphin-arm-belt-fixture/blob/main/fixture.stl) |
 
 ## Motion planning
 
-**A path can pass every geometric check and still lose clearance during execution.** In Maze2D, the controller overshot a turn on seed 314. The selected plan stayed outside the wall buffer. The executed trajectory entered it for eight consecutive segments.
+[Compare the baseline and screened planner](https://github.com/2339608419/maze2d-diffusion-planning) · [Recorded trajectories](trace.json)
 
-![Maze2D route and zoomed view of the turn where the executed trajectory crosses the clearance limit](clearance.png)
-
-I compared a single diffusion sample with a filter that screens eight samples from the same frozen model. For each wall, the filter expands the bounding box by the particle radius (0.10) plus a margin (0.01). It checks every line segment, including boundary touches. An incursion into this conservative buffer is a clearance violation. It does not establish physical wall penetration.
-
-| Test metric · 50 requests | Single sample | Eight samples + filter |
-|---|---:|---:|
-| Reached the goal at least once | 50/50 | 48/50 |
-| Requests rejected | 0/50 | 2/50 |
-| Plans entering the buffer | 3/50 | 0/48 |
-| Executions entering the buffer | 6/50 | 2/48 |
-| Median recorded time per request | 0.62 s | 5.40 s |
-
-Two requests had no eligible candidate. Both count as failures for goal reach, and neither produced a trajectory to check. The timing compares one sampling call with the full sequential pipeline, including eight draws, checks, ranking and file writes. **The next experiment** would rank candidates by clearance during a simulated controller rollout and measure the extra latency.
-
-<details>
-<summary>Experimental protocol and data</summary>
-
-- Environment: D4RL `maze2d-umaze-v1`, 128 planned states and a 300-step rollout. Both methods used the same controller and frozen 10,000-step EMA checkpoint.
-- Reject nonfinite states or actions, endpoint errors above 1e-5 and paths touching expanded walls. Rank survivors by normalized length plus the mean squared turning angle in units of π. Break ties by candidate index.
-- The table uses seeds 300–349 (`new50`). The earlier 60 diagnostic runs (`old60`) are kept separate in [planning.csv](planning.csv).
-- [trace.json](trace.json) contains wall geometry, candidate 6 and the recorded rollout for seed 314. The segment check in [analyze.py](analyze.py) uses only these coordinates.
-
-</details>
-
-This AI-assisted reproduction builds on [Diffuser](https://github.com/jannerm/diffuser) and [D4RL](https://github.com/Farama-Foundation/D4RL). The eight-candidate filter is an experimental extension.
+[![Maze2D controller overshoot compared with the planned trajectory](https://raw.githubusercontent.com/2339608419/maze2d-diffusion-planning/main/clearance.png)](https://github.com/2339608419/maze2d-diffusion-planning)
 
 ## Robot manipulation
 
-**Can the gripper lift and release both blocks using simulated contact alone?** In this ROS 2 and Gazebo run, a UR5 followed fixed waypoints. Once contact stabilized, the controller canceled the closing command and held the measured gripper position. The simulation used no scripted attachment or teleportation.
-
-![Recorded Gazebo sequence with the UR5 placing blue and red blocks](pick-place.gif)
-
-*Accelerated replay of one run. The timestamp shows simulation time. The camera recorded the motion and provided no control feedback.*
-
-| Block | Peak lift above start | Final XY error from target center |
-|---|---:|---:|
-| Blue | 19.59 mm | 0.152 mm |
-| Red | 20.82 mm | 3.370 mm |
-
-Both centers finished inside their target regions and stayed stationary for the final two seconds. The [offline pose check](placement.json) uses simulator ground truth after the run. One fixed scene cannot establish repeatability, vision-guided sorting or hardware accuracy.
-
-AI-assisted simulation study based on [UR5 Pick and Place ROS 2](https://github.com/Jpst01/ur5-pick-and-place-ros2).
+[Watch the UR5 simulation](https://github.com/2339608419/ur5-gazebo-pick-place) · [Inspect the measured block poses](placement.json) · [Explore the Dolphin arm fixture](https://github.com/2339608419/dolphin-arm-belt-fixture)
 
 ## Plant detection
 
-**Which component mattered most for detecting maize tassels and rice panicles?** My undergraduate project combined multi-scale Retinex with color restoration (MSRCR), fast spatial pyramid pooling (SPPF) and multi-scale channel attention (ECA). I compared the full detector with versions that omit one component at a time.
-
-| Dataset | YOLOv7-tiny mAP50 | Full mAP50 | Without MSRCR | Without SPPF | Without ECA |
-|---|---:|---:|---:|---:|---:|
-| MTDC · maize | 0.839 | **0.866** | 0.830 | 0.847 | 0.853 |
-| DRPD · rice | 0.835 | **0.866** | 0.831 | 0.842 | 0.850 |
-
-Removing MSRCR produced the largest drop on both datasets, **3.6 and 3.5 mAP50 points**. The full detector also used more compute than YOLOv7-tiny. On MTDC the reported cost rose from 13.2 to 14.5 GFLOPs. A deployment decision would also need end-to-end latency including preprocessing.
-
-[Reported metrics](detection.csv) are transcribed from thesis tables 4-2 through 4-5. Blank cells indicate unreported values. These are historical results without a new training run or repeated-seed uncertainty estimates. Related implementation: [TasselELANet](https://github.com/Ye-Sk/TasselELANet).
+[Compare detector ablations](https://github.com/2339608419/plant-object-detection) · [Explore RGB-D localization for harvesting](https://github.com/2339608419/tobacco-harvesting-vision)
 
 ## Run the checks
 
-With Python 3.9+ installed, run from the repository root. No GPU, ROS installation or third-party packages are required.
+The original combined [analysis script](analyze.py), [tests](test_analysis.py) and data remain available here for existing links. Run these commands from this repository with Python 3.9 or later.
 
 ```bash
 python analyze.py
 python -m unittest -v
 ```
 
-The [analysis](analyze.py) and [tests](test_analysis.py) recompute summaries, check segment intersections for the example trajectory, calculate placement errors and compare ablations. To reproduce the underlying experiments from scratch you would also need the original training and simulation environments.
+The individual repositories above contain project-specific instructions. [Back to my GitHub profile](https://github.com/2339608419)
