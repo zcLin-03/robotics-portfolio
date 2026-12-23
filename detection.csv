@@ -1,0 +1,13 @@
+dataset,variant,map50,map50_95,gflops
+MTDC,YOLOv7-tiny,0.839,0.434,13.2
+MTDC,TasselELANet,0.848,0.477,14.8
+MTDC,full,0.866,0.485,14.5
+MTDC,without SPPF,0.847,,14.4
+MTDC,without ECA,0.853,,14.4
+MTDC,without MSRCR,0.830,,14.5
+DRPD,YOLOv7-tiny,0.835,0.383,13.2
+DRPD,TasselLFANet,0.858,0.424,14.7
+DRPD,full,0.866,0.462,14.2
+DRPD,without SPPF,0.842,0.448,14.1
+DRPD,without ECA,0.850,0.454,14.1
+DRPD,without MSRCR,0.831,0.437,14.2
